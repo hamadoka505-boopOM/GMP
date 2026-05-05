@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural AI Agency Dashboard</title>
+  <meta name="description" content="نظام بحث ذكي باستخدام Apify - استعرض النتائج وأرسل عبر Gmail أو WhatsApp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Google API Client Libraries -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js"></script>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<!-- ===== HEADER ===== -->
+<header class="header">
+  <div class="header-content">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">Neural <span>AI</span> Agency</div>
+        <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">Data & Automation Platform</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="header-status">
+        <div class="status-dot" id="apiStatus"></div>
+        <span id="apiStatusText">جاهز</span>
+      </div>
+      <button class="btn-action btn-send-mail" id="btnGoogleLogin" onclick="handleGoogleAuth()" style="background: white; color: black; border: none; font-weight: bold;">
+        <img src="https://www.google.com/favicon.ico" width="16" style="margin-left:8px"> دخول بجوجل
+      </button>
+      <button class="btn-settings" id="openSettings" onclick="openSettingsModal()">
+        ⚙️ الإعدادات
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main class="main">
+
+  <!-- Search Config -->
+  <section class="config-panel glass-card">
+    <div class="panel-header">
+      <div class="panel-icon">🎯</div>
+      <div>
+        <h2>إعدادات البحث</h2>
+        <p>اختر الـ Actor وحدد معايير البحث</p>
+      </div>
+    </div>
+
+    <div class="config-grid">
+      <div class="form-group full-width">
+        <label for="actorSelect">🤖 اختر نوع البحث</label>
+        <div class="select-wrapper">
+          <select id="actorSelect" onchange="onActorChange()">
+            <option value="">-- اختر نوع البحث --</option>
+            <optgroup label="📧 Email & Business">
+              <option value="apify/contact-info-scraper">📧 Contact Info Scraper (إيميلات + أرقام)</option>
+              <option value="compass/crawler-google-places">🗺️ Google Maps (أماكن وأعمال)</option>
+              <option value="silentflow/linkedin-profiles-companies-scraper-ppr">💼 LinkedIn Profile Scraper (Profiles + Companies)</option>
+            </optgroup>
+            <optgroup label="🔍 Search Engines">
+              <option value="apify/google-search-scraper">🔍 Google Search</option>
+            </optgroup>
+            <optgroup label="🌐 Web Scraping">
+              <option value="apify/website-content-crawler">🌐 Website Content Crawler</option>
+            </optgroup>
+            <optgroup label="📱 Social Media">
+              <option value="apify/instagram-scraper">📸 Instagram Scraper</option>
+              <option value="quacker/twitter-scraper">🐦 Twitter/X Scraper</option>
+              <option value="clockworks/free-tiktok-scraper">🎵 TikTok Scraper</option>
+              <option value="apify/facebook-pages-scraper">👤 Facebook Pages</option>
+            </optgroup>
+            <optgroup label="🛒 E-Commerce">
+              <option value="junglee/amazon-product-scraper">📦 Amazon Scraper</option>
+            </optgroup>
+          </select>
+          <div class="select-arrow">▼</div>
+        </div>
+        <div class="actor-badge" id="actorBadge" style="display:none"></div>
+      </div>
+
+      <div id="dynamicFields" class="dynamic-fields full-width"></div>
+
+      <div class="full-width run-section">
+        <button class="btn-run" id="runBtn" onclick="runActor()" disabled>
+          <span class="btn-icon">🚀</span>
+          <span class="btn-text">ابدأ البحث</span>
+        </button>
+        <div class="run-info" id="runInfo" style="display:none">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <span id="runStatus">جاري التشغيل...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results Section -->
+  <section class="results-section" id="resultsSection" style="display:none">
+
+    <div class="results-header glass-card">
+      <div class="results-meta">
+        <div class="meta-item">
+          <span class="meta-label">النتائج</span>
+          <span class="meta-value" id="totalResults">0</span>
+        </div>
+        <div class="meta-divider"></div>
+        <div class="meta-item">
+          <span class="meta-label">الوقت</span>
+          <span class="meta-value" id="searchTime">-</span>
+        </div>
+        <div class="meta-divider"></div>
+        <div class="meta-item">
+          <span class="meta-label">محدد</span>
+          <span class="meta-value" id="selectedCount">0</span>
+        </div>
+      </div>
+      <div class="results-actions">
+        <button class="btn-action btn-send-wa" id="btnSendWa" onclick="openSendModal('whatsapp')" disabled>
+          <span>💬</span><span>إرسال WhatsApp</span>
+        </button>
+        <button class="btn-action btn-send-mail" id="btnSendMail" onclick="openSendModal('gmail')" disabled>
+          <span>📧</span><span>إرسال Gmail</span>
+        </button>
+        <button class="btn-action btn-green" onclick="exportToExcel()">
+          <span>📊</span><span>Excel</span>
+        </button>
+        <button class="btn-action btn-secondary" onclick="exportToCSV()">
+          <span>📄</span><span>CSV</span>
+        </button>
+        <input type="text" class="search-filter" id="tableFilter" placeholder="🔍 فلتر النتائج..." oninput="filterTable()" />
+      </div>
+    </div>
+
+    <!-- Select All Bar -->
+    <div class="select-bar glass-card" id="selectBar">
+      <label class="checkbox-label">
+        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()" />
+        <span>تحديد الكل (<span id="filteredCount">0</span> نتيجة)</span>
+      </label>
+      <span id="selectionInfo" style="font-size:0.82rem;color:var(--text-secondary)"></span>
+    </div>
+
+    <div class="table-container glass-card">
+      <div class="table-wrapper" id="tableWrapper">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+
+  </section>
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🔭</div>
+    <h3>ابدأ بحثك الأول</h3>
+    <p>اختر نوع البحث وأدخل معايير البحث</p>
+  </div>
+
+</main>
+
+<!-- ========== SETTINGS MODAL ========== -->
+<div class="modal-overlay" id="settingsModal" style="display:none" onclick="if(event.target===this)closeSettingsModal()">
+  <div class="modal glass-card">
+    <div class="modal-header">
+      <div class="modal-title"><span>⚙️</span> الإعدادات</div>
+      <button class="modal-close" onclick="closeSettingsModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Apify -->
+      <div class="settings-section">
+        <div class="settings-section-title">🤖 Apify</div>
+        <div class="form-group">
+          <label>Apify API Key</label>
+          <div class="input-with-eye">
+            <input type="password" id="s_apifyKey" placeholder="apify_api_..." />
+            <button class="eye-btn" onclick="togglePass('s_apifyKey')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WhatsApp via Evolution API -->
+      <div class="settings-section">
+        <div class="settings-section-title">💬 WhatsApp (Evolution API)</div>
+        <div class="form-group">
+          <label>Evolution API URL</label>
+          <input type="text" id="s_evoUrl" placeholder="https://your-evolution-api.com" />
+        </div>
+        <div class="form-group">
+          <label>Instance Name</label>
+          <input type="text" id="s_evoInstance" placeholder="my-instance" />
+        </div>
+        <div class="form-group">
+          <label>Evolution API Key</label>
+          <div class="input-with-eye">
+            <input type="password" id="s_evoKey" placeholder="API Key" />
+            <button class="eye-btn" onclick="togglePass('s_evoKey')">👁</button>
+          </div>
+        </div>
+        <div class="settings-hint">💡 أو اتركها فارغة وهيفتح رابط WhatsApp تلقائي</div>
+      </div>
+
+      <!-- Gmail OAuth2 -->
+      <div class="settings-section">
+        <div class="settings-section-title">📧 Gmail OAuth2 (البيانات اللي بعتها)</div>
+        <div class="form-group">
+          <label>Client ID</label>
+          <input type="text" id="s_gmailClientId" placeholder="717515110748-..." />
+        </div>
+        <div class="form-group">
+          <label>Client Secret</label>
+          <div class="input-with-eye">
+            <input type="password" id="s_gmailSecret" placeholder="GOCSPX-..." />
+            <button class="eye-btn" onclick="togglePass('s_gmailSecret')">👁</button>
+          </div>
+        </div>
+        <div id="googleLoginStatus" style="font-size: 0.8rem; color: var(--accent-green); display: none;">✅ متصل بحساب جوجل</div>
+      </div>
+
+      <!-- Test Gmail API -->
+      <div class="settings-section" id="testEmailSection" style="border-color: var(--accent-purple); background: rgba(139, 92, 246, 0.05);">
+        <div class="settings-section-title" style="color: var(--accent-purple);">🧪 تجربة الإرسال السريع</div>
+        <div class="form-group">
+          <label>إيميل المستلم</label>
+          <input type="email" id="testEmailTo" placeholder="example@gmail.com" value="beshoyqreative@gmail.com" />
+        </div>
+        <button class="btn-action" onclick="sendTestEmail()" style="width: 100%; justify-content: center; background: rgba(139, 92, 246, 0.2); border-color: var(--accent-purple); color: #c4b5fd;">
+          🚀 إرسال إيميل تجريبي الآن
+        </button>
+      </div>
+
+      <!-- Gmail -->
+      <div class="settings-section">
+        <div class="settings-section-title">📧 Gmail</div>
+        <div class="form-group">
+          <label>Gmail العنوان (المُرسِل)</label>
+          <input type="email" id="s_gmailFrom" placeholder="your@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label>Gmail App Password</label>
+          <div class="input-with-eye">
+            <input type="password" id="s_gmailPass" placeholder="xxxx xxxx xxxx xxxx" />
+            <button class="eye-btn" onclick="togglePass('s_gmailPass')">👁</button>
+          </div>
+          <span class="hint-text">من Google Account → Security → App Passwords</span>
+        </div>
+        <div class="form-group">
+          <label>SMTP Relay (اختياري - لو بتستخدم proxy)</label>
+          <input type="text" id="s_smtpRelay" placeholder="اتركه فارغ لاستخدام الطريقة الافتراضية" />
+        </div>
+        <div class="settings-hint">💡 بما إننا في browser، الإرسال هيفتح Gmail Compose تلقائي</div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-save" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+      <button class="btn-modal-cancel" onclick="closeSettingsModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== SEND MODAL ========== -->
+<div class="modal-overlay" id="sendModal" style="display:none" onclick="if(event.target===this)closeSendModal()">
+  <div class="modal modal-wide glass-card">
+    <div class="modal-header">
+      <div class="modal-title" id="sendModalTitle">📤 إرسال رسالة</div>
+      <button class="modal-close" onclick="closeSendModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="send-info-bar" id="sendInfoBar"></div>
+
+      <div class="form-group">
+        <label>موضوع الرسالة (للإيميل فقط)</label>
+        <input type="text" id="msgSubject" placeholder="مثال: عرض حصري لشركتكم" />
+      </div>
+
+      <div class="form-group" id="msgTypeContainer" style="display:none">
+        <label>نوع الرسالة (للإيميل فقط)</label>
+        <select id="msgType" onchange="toggleMsgType()">
+          <option value="text">نص عادي (Plain Text)</option>
+          <option value="html_laptop">قالب احترافي - عرض لابتوب (HTML)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="textBodyGroup">
+        <label>نص الرسالة
+          <span class="vars-hint">المتغيرات: {name} {company} {phone} {email} {city} {address}</span>
+        </label>
+        <textarea id="msgBody" rows="8" placeholder="مرحبا {name}،&#10;&#10;نود التواصل معكم بخصوص..."></textarea>
+      </div>
+
+      <div class="form-group" id="htmlPreviewGroup" style="display:none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 1rem; border-radius: var(--radius-md); text-align: center;">
+        <span style="font-size: 2rem;">🎨</span>
+        <h4 style="color: var(--accent-green); margin: 5px 0;">سيتم إرسال قالب الـ HTML الاحترافي</h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">يحتوي على صورة المنتج، السعر، والخصم بتصميم منسق.</p>
+        <button class="btn-action" onclick="previewHTMLTemplate()" style="margin: 10px auto 0; background: rgba(255,255,255,0.1);">👀 معاينة القالب</button>
+      </div>
+
+      <div class="form-group">
+        <label>إضافة إيميلات/أرقام يدوياً (اختياري - واحد في كل سطر)</label>
+        <textarea id="manualContacts" rows="3" placeholder="email1@gmail.com&#10;01012345678"></textarea>
+        <span class="hint-text">سيتم إرسال نفس الرسالة لهذه القائمة بجانب المحددين من الجدول.</span>
+      </div>
+
+      <div class="recipients-list" id="recipientsList"></div>
+
+      <div class="send-progress" id="sendProgress" style="display:none">
+        <div class="progress-bar"><div class="progress-fill" id="sendProgressFill"></div></div>
+        <span id="sendProgressText">جاري الإرسال...</span>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-save" id="btnDoSend" onclick="doSend()">
+        <span id="sendBtnIcon">📤</span> إرسال للكل
+      </button>
+      <button class="btn-modal-cancel" onclick="closeSendModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none">
+  <div class="loading-content">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loadingText">جاري تنفيذ البحث...</div>
+    <div class="loading-subtext" id="loadingSubtext">قد يستغرق هذا بعض الوقت</div>
+  </div>
+</div>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="settings.js"></script>
+<script src="sender.js"></script>
+<script src="app.js?v=linkedin-fix-2"></script>
+</body>
+</html>
